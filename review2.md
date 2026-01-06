@@ -1,4 +1,4 @@
-# Percolator security review (audit2.md, per `high.cmd`)
+# Percolator security review
 
 ## Verification Status
 **All 20 findings independently verified by Claude Opus 4.5 on 2026-01-05.**
@@ -25,12 +25,41 @@
 | 19 | ✅ CONFIRMED | `percolator-prog/src/percolator.rs:1882` - unvalidated oracle can push engine into edge states |
 | 20 | ✅ CONFIRMED | `percolator-cli/src/abi/accounts.ts:44-52,57-65` - InitUser/InitLP include clock+oracle but handlers (lines 1589-1646) only use accounts 0-4 |
 
+## Fix Status (verified 2026-01-06)
+| Finding | Status | Evidence |
+|---------|--------|----------|
+| 1 | ❌ NOT FIXED | Line 1898 calls `oracle::read_pyth_price_e6(&accounts[4], ...)` without `oracle_key_ok` check |
+| 2 | ❌ NOT FIXED | Line 28 still requires `--oracle <pubkey>` as manual input, no slab config fetch |
+| 3 | ❌ NOT FIXED | Line 1537 shows `collateral_mint: _collateral_mint` (underscore = ignored) |
+| 4 | ❌ NOT FIXED | Lines 1582-1583 still use `pyth_index`/`pyth_collateral` from instruction data |
+| 5 | ❌ NOT FIXED | No SPL Mint owner/len validation on `a_mint` in InitMarket |
+| 6 | ❌ NOT FIXED | `verify_vault` (lines 1472-1481) missing `tok.state == Initialized` check |
+| 7 | ❌ NOT FIXED | Oracle parser (lines 1233-1250) only checks owner + len ≥208, no magic/type |
+| 8 | ❌ NOT FIXED | No Pyth status field check in `read_pyth_price_e6` |
+| 9 | ⚠️ PARTIAL | Positive scale uses `checked_mul` (line 1283), negative path still unbounded |
+| 10 | ❌ NOT FIXED | Line 1286 still `price_u / div` with no guard against div-by-zero |
+| 11 | ❌ NOT FIXED | Still behind `#[cfg(not(feature = "devnet"))]` with no compile-time safeguard |
+| 12 | ❌ NOT FIXED | Line 1828 passes user-controlled `allow_panic != 0` to engine |
+| 13 | ❌ NOT FIXED | Line 1270: `let _ = self.accrue_funding(...)` still ignores result |
+| 14 | ❌ NOT FIXED | Line 2013: `if let Ok(true)` still ignores liquidation errors |
+| 15 | ✅ FIXED | Now uses heap-based O(m + take log m) at lines 3138-3146 via `adl_build_heap`/`adl_pop_max` |
+| 16 | ❌ NOT FIXED | ADL still uses `saturating_mul` for loss distribution |
+| 17 | ❌ NOT FIXED | `mul_u128` still saturating, used throughout liquidation math |
+| 18 | ❌ NOT FIXED | Depends on Finding #1 — oracle substitution undermines risk gating |
+| 19 | ❌ NOT FIXED | Depends on Finding #1 — unvalidated oracle enables funding edge cases |
+| 20 | ❌ NOT FIXED | CLI still declares unused clock+oracle accounts in InitUser/InitLP |
+
+### Summary
+- **Fixed:** 1 (Finding #15)
+- **Partially Fixed:** 1 (Finding #9)
+- **Not Fixed:** 18
+
 ## Scope + assumptions
 - Scope reviewed: `percolator-prog/` (program wrapper), `percolator/` (risk engine), `percolator-cli/` (client), quick look at oracle and ADL/keeper pathways.
 - Assumptions: owners/admin are trusted; findings should not rely on malicious insiders/admin key compromise.
 - I did **not** implement fixes; this file documents issues + remediation ideas only.
 
-## Prior audit context (`chatGPT.md`)
+## Prior review context
 `chatGPT.md` appears to describe an older code state. In the current workspace:
 - `CloseAccount` **does** validate token program + user ATA + oracle key (see `percolator-prog/src/percolator.rs:2155`).
 - `KeeperCrank` no longer accepts user-supplied funding; it computes funding internally (see `percolator-prog/src/percolator.rs:1802`).

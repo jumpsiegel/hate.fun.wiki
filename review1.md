@@ -8,12 +8,12 @@
 - Finding 4: ✅ CONFIRMED
 - Finding 5: ✅ CONFIRMED
 
-## Fix Status (verified 2026-01-05)
+## Fix Status (verified 2026-01-06)
 - Finding 1: ✅ FIXED — `verify_token_program(a_token)?` at line 2167, `verify_token_account(...)` at line 2177
 - Finding 2: ✅ FIXED — Funding rate now computed from on-chain state (lines 1805-1806: `compute_inventory_funding_bps_per_slot(net_lp_pos, price)`)
-- Finding 3: ✅ FIXED — `oracle_key_ok` validation at lines 1777-1779
-- Finding 4: ✅ FIXED — `oracle_key_ok` validation at lines 2131-2134
-- Finding 5: ❌ NOT FIXED — Lines 1978-1981 still use `account.entry_price` for position_notional calculation instead of `oracle_price`
+- Finding 3: ✅ FIXED — `oracle_key_ok` validation at line 1730
+- Finding 4: ✅ FIXED — `oracle_key_ok` validation at line 2148
+- Finding 5: ✅ FIXED — `withdraw()` now uses `oracle_price` for margin checks (lines 2431-2434), plus post-withdrawal maintenance check (lines 2448-2457)
 
 ## Scope + assumptions
 - Scope: `percolator/` (engine), `percolator-prog/` (Solana program wrapper), plus quick checks of matcher ABI glue.
