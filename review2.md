@@ -25,34 +25,34 @@
 | 19 | ✅ CONFIRMED | `percolator-prog/src/percolator.rs:1882` - unvalidated oracle can push engine into edge states |
 | 20 | ✅ CONFIRMED | `percolator-cli/src/abi/accounts.ts:44-52,57-65` - InitUser/InitLP include clock+oracle but handlers (lines 1589-1646) only use accounts 0-4 |
 
-## Fix Status (verified 2026-01-06)
+## Fix Status (verified 2026-01-07)
 | Finding | Status | Evidence |
 |---------|--------|----------|
-| 1 | ❌ NOT FIXED | Line 1898 calls `oracle::read_pyth_price_e6(&accounts[4], ...)` without `oracle_key_ok` check |
+| 1 | ✅ FIXED | Line 1983 now has `oracle_key_ok(config.index_oracle, a_oracle.key.to_bytes())` check in TradeNoCpi |
 | 2 | ❌ NOT FIXED | Line 28 still requires `--oracle <pubkey>` as manual input, no slab config fetch |
-| 3 | ❌ NOT FIXED | Line 1537 shows `collateral_mint: _collateral_mint` (underscore = ignored) |
-| 4 | ❌ NOT FIXED | Lines 1582-1583 still use `pyth_index`/`pyth_collateral` from instruction data |
-| 5 | ❌ NOT FIXED | No SPL Mint owner/len validation on `a_mint` in InitMarket |
-| 6 | ❌ NOT FIXED | `verify_vault` (lines 1472-1481) missing `tok.state == Initialized` check |
-| 7 | ❌ NOT FIXED | Oracle parser (lines 1233-1250) only checks owner + len ≥208, no magic/type |
-| 8 | ❌ NOT FIXED | No Pyth status field check in `read_pyth_price_e6` |
-| 9 | ⚠️ PARTIAL | Positive scale uses `checked_mul` (line 1283), negative path still unbounded |
-| 10 | ❌ NOT FIXED | Line 1286 still `price_u / div` with no guard against div-by-zero |
+| 3 | ✅ FIXED | Lines 1591-1595 now enforce `collateral_mint != *a_mint.key` with explicit error |
+| 4 | ❌ NOT FIXED | Lines 1642-1643 still use `pyth_index`/`pyth_collateral` from instruction data without validating against account metas |
+| 5 | ✅ FIXED | Lines 1597-1612 now validate mint: owner == spl_token::ID, data_len == Mint::LEN, and unpack succeeds |
+| 6 | ✅ FIXED | Lines 1513-1517 now check `tok.state != AccountState::Initialized` in `verify_vault` |
+| 7 | ✅ FIXED | Lines 1240-1257 now validate Pyth magic (0xa1b2c3d4), version (2), and account_type (3 = price) |
+| 8 | ✅ FIXED | Lines 1267-1275 now check `status == PYTH_STATUS_TRADING` (behind `#[cfg(not(feature = "devnet"))]`) |
+| 9 | ✅ FIXED | Lines 1261-1265 now bound exponent with `MAX_EXPO_ABS = 18`, preventing overflow in pow() |
+| 10 | ✅ FIXED | Finding #9 fix prevents exponents that would cause div-by-zero (bounded to ±18) |
 | 11 | ❌ NOT FIXED | Still behind `#[cfg(not(feature = "devnet"))]` with no compile-time safeguard |
-| 12 | ❌ NOT FIXED | Line 1828 passes user-controlled `allow_panic != 0` to engine |
-| 13 | ❌ NOT FIXED | Line 1270: `let _ = self.accrue_funding(...)` still ignores result |
-| 14 | ❌ NOT FIXED | Line 2013: `if let Ok(true)` still ignores liquidation errors |
+| 12 | ✅ FIXED | Lines 1854-1861 now require admin authorization when `allow_panic != 0` |
+| 13 | ✅ FIXED | Line 1403 now propagates errors: `self.accrue_funding(...)?` instead of `let _ =` |
+| 14 | ❌ NOT FIXED | Line 2366: `if let Ok(true)` still ignores liquidation errors |
 | 15 | ✅ FIXED | Now uses heap-based O(m + take log m) at lines 3138-3146 via `adl_build_heap`/`adl_pop_max` |
 | 16 | ❌ NOT FIXED | ADL still uses `saturating_mul` for loss distribution |
 | 17 | ❌ NOT FIXED | `mul_u128` still saturating, used throughout liquidation math |
-| 18 | ❌ NOT FIXED | Depends on Finding #1 — oracle substitution undermines risk gating |
-| 19 | ❌ NOT FIXED | Depends on Finding #1 — unvalidated oracle enables funding edge cases |
-| 20 | ❌ NOT FIXED | CLI still declares unused clock+oracle accounts in InitUser/InitLP |
+| 18 | ✅ FIXED | Finding #1 fix resolves oracle substitution in risk gating |
+| 19 | ✅ FIXED | Finding #1 fix resolves oracle substitution in funding edge cases |
+| 20 | ✅ FIXED | CLI `ACCOUNTS_INIT_USER` and `ACCOUNTS_INIT_LP` now have 5 accounts (no unused clock/oracle) |
 
 ### Summary
-- **Fixed:** 1 (Finding #15)
-- **Partially Fixed:** 1 (Finding #9)
-- **Not Fixed:** 18
+- **Fixed:** 14 (Findings #1, #3, #5, #6, #7, #8, #9, #10, #12, #13, #15, #18, #19, #20)
+- **Partially Fixed:** 0
+- **Not Fixed:** 6 (Findings #2, #4, #11, #14, #16, #17)
 
 ## Scope + assumptions
 - Scope reviewed: `percolator-prog/` (program wrapper), `percolator/` (risk engine), `percolator-cli/` (client), quick look at oracle and ADL/keeper pathways.
